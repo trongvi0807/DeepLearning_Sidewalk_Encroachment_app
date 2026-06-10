@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Giám sát & Phát hiện Lấn chiếm Vỉa hè Thông minh</title>
+    <meta name="description"
+        content="Hệ thống tự động phát hiện, khoanh vùng và cảnh báo hành vi lấn chiếm vỉa hè sử dụng công nghệ học sâu YOLO Segmentation thời gian thực.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar điều khiển -->
+        <aside class="sidebar-panel">
+            <div class="sidebar-header">
+                <div class="logo-area">
+                    <i class="fa-solid fa-shield-halved logo-icon"></i>
+                    <span class="logo-text">Hệ thống phát hiện lấn chiếm vỉa hè<span
+                            class="logo-highlight">.AI</span></span>
+                </div>
+                <p class="tagline">Hệ Thống Giám Sát Đô Thị Thông Minh</p>
+            </div>
+
+            <nav class="navigation-tabs">
+                <button id="tab-upload" class="nav-tab active" onclick="switchTab('upload')">
+                    <i class="fa-solid fa-file-image"></i> Phân Tích Hình Ảnh
+                </button>
+                <button id="tab-live" class="nav-tab" onclick="switchTab('live')">
+                    <i class="fa-solid fa-video"></i> Giám Sát Trực Tiếp
+                </button>
+            </nav>
+
+            <div class="divider"></div>
+
+            <!-- Cấu hình thuật toán -->
+            <div class="settings-group">
+                <h3 class="settings-title"><i class="fa-solid fa-sliders"></i> Cấu Hình Phát Hiện</h3>
+
+                <!-- Ngưỡng tin cậy -->
+                <div class="control-item">
+                    <div class="control-label-row">
+                        <span>Độ tin cậy (Confidence)</span>
+                        <span id="conf-val" class="badge">30%</span>
+                    </div>
+                    <input type="range" id="input-conf" min="5" max="95" value="30" class="slider">
+                    <p class="control-help">Chỉ giữ các phát hiện có độ tin cậy bằng hoặc cao hơn ngưỡng này.</p>
+                </div>
+
+                <!-- Ngưỡng lấn chiếm -->
+                <div class="control-item">
+                    <div class="control-label-row">
+                        <span>Diện tích đè vỉa hè tối thiểu</span>
+                        <span id="encroach-val" class="badge warning-badge">25%</span>
+                    </div>
+                    <input type="range" id="input-encroach" min="5" max="80" value="25" class="slider">
+                    <p class="control-help">Đối tượng chỉ bị báo vi phạm khi phần đè lên vỉa hè đạt ngưỡng này.</p>
+                </div>
+
+                <!-- Lọc class vi phạm -->
+                <div class="control-item">
+                    <span class="control-sublabel">Đối tượng giám sát:</span>
+                    <div class="checkbox-grid">
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="class-motorbike" checked value="3">
+                            <span class="checkmark"></span>
+                            Xe máy
+                        </label>
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="class-car" checked value="7">
+                            <span class="checkmark"></span>
+                            Ô tô
+                        </label>
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="class-person" value="4">
+                            <span class="checkmark"></span>
+                            Người đi bộ
+                        </label>
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="class-bicycle" value="5">
+                            <span class="checkmark"></span>
+                            Xe đạp
+                        </label>
+                        <label class="checkbox-container">
+                            <input type="checkbox" id="class-object" checked value="6">
+                            <span class="checkmark"></span>
+                            Vật cản khác
+                        </label>
+                    </div>
+                </div>
+
+                <button id="btn-save-config" class="btn-primary" onclick="saveConfiguration()">
+                    <i class="fa-solid fa-floppy-disk"></i> Lưu Cấu Hình
+                </button>
+            </div>
+
+            <div class="system-status-container">
+                <div class="status-indicator">
+                    <span id="server-status-dot" class="dot status-connecting"></span>
+                    <span id="server-status-text">Đang kết nối backend...</span>
+                </div>
+                <div class="model-info">
+                    <i class="fa-solid fa-brain"></i> Model: <span id="model-name">Chưa tải</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Khung nội dung chính -->
+        <main class="main-content">
+            <!-- Header bar -->
+            <header class="main-header">
+                <div class="header-left">
+                    <h1 id="view-title">Phân Tích & Giám Sát Hình Ảnh</h1>
+                    <p class="description">Tải hình ảnh vỉa hè lên để xác định chính xác ranh giới và phát hiện tức thì
+                        các lỗi lấn chiếm.</p>
+                </div>
+                <div class="header-right">
+                    <div id="live-indicator-badge" class="live-badge" style="display: none;">
+                        <span class="pulse-dot"></span> LIVE MONITORING
+                    </div>
+                </div>
+            </header>
+
+            <!-- Khu vực tương tác -->
+            <div class="interactive-area">
+                <!-- Cột trái: Màn hình camera/upload -->
+                <div class="viewport-card">
+                    <div class="viewport-header">
+                        <div class="viewport-title-row">
+                            <i class="fa-solid fa-display text-primary"></i>
+                            <span id="viewport-label">MÀN HÌNH GIÁM SÁT</span>
+                        </div>
+                        <div class="viewport-actions">
+                            <button id="btn-reset" class="btn-icon" onclick="resetViewport()" title="Đặt lại">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Vùng Upload hình ảnh -->
+                    <div id="upload-mode-container" class="viewport-body">
+                        <div id="drop-zone" class="drop-zone" onclick="triggerFileSelect()">
+                            <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+                            <h3>Kéo thả ảnh vào đây hoặc nhấp để chọn</h3>
+                            <p>Định dạng hỗ trợ: JPG, PNG, WEBP (Tối đa 15MB)</p>
+                            <input type="file" id="file-input" accept="image/*" style="display: none;"
+                                onchange="handleFileSelect(event)">
+                        </div>
+
+                        <!-- Hiển thị kết quả tương tác -->
+                        <div id="canvas-container" class="canvas-container" style="display: none;">
+                            <img id="source-image" style="display: none;">
+                            <canvas id="output-canvas"></canvas>
+                            <div id="loading-overlay" class="loading-overlay" style="display: none;">
+                                <div class="spinner"></div>
+                                <p>Đang phân tích hình ảnh qua YOLO26...</p>
+                            </div>
+                        </div>
+
+                        <!-- Gợi ý Ảnh Demo Nhanh -->
+                        <div id="demo-suggestions" class="demo-suggestions">
+                            <span class="demo-label">Thử ảnh mẫu nhanh:</span>
+                            <div class="demo-buttons">
+                                <button class="btn-outline-sm" onclick="loadDemoImage('demo1.jpg')">Ảnh 1 (Vỉa hè đông
+                                    đúc)</button>
+                                <button class="btn-outline-sm" onclick="loadDemoImage('demo2.jpg')">Ảnh 2 (Xe máy đỗ vỉa
+                                    hè)</button>
+                                <button class="btn-outline-sm" onclick="loadDemoImage('demo3.jpg')">Ảnh 3 (Phố đi bộ
+                                    thông thoáng)</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vùng Webcam Live -->
+                    <div id="live-mode-container" class="viewport-body" style="display: none;">
+                        <div class="live-stream-area">
+                            <video id="webcam-video" autoplay playsinline style="display: none;"></video>
+                            <canvas id="live-canvas"></canvas>
+
+                            <div id="camera-placeholder" class="camera-placeholder">
+                                <i class="fa-solid fa-video-slash placeholder-icon"></i>
+                                <h3>Chưa kết nối Camera</h3>
+                                <p>Nhấp vào nút bên dưới để mở Webcam nội bộ và stream hình ảnh tự động lên server.</p>
+                                <button id="btn-start-camera" class="btn-secondary" onclick="startWebcam()">
+                                    <i class="fa-solid fa-camera"></i> Kích Hoạt Camera
+                                </button>
+                            </div>
+
+                            <div id="camera-controls" class="camera-controls" style="display: none;">
+                                <button id="btn-stop-camera" class="btn-danger-sm" onclick="stopWebcam()">
+                                    <i class="fa-solid fa-video-slash"></i> Dừng Camera
+                                </button>
+                                <span class="fps-counter"><i class="fa-solid fa-bolt"></i> Tốc độ: <span
+                                        id="val-fps">0</span> FPS</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Danh sách vi phạm -->
+                <div class="alerts-card">
+                    <div class="card-header">
+                        <div class="card-title-row">
+                            <i class="fa-solid fa-triangle-exclamation text-danger"></i>
+                            <span>DANH SÁCH VI PHẠM THỜI GIAN THỰC</span>
+                        </div>
+                        <span id="violation-count-badge" class="badge danger-badge">0 Vi Phạm</span>
+                    </div>
+                    <div class="alerts-body">
+                        <div id="no-violations-message" class="empty-state">
+                            <i class="fa-solid fa-circle-check empty-icon"></i>
+                            <h3>Không phát hiện vi phạm lấn chiếm</h3>
+                            <p>Các phương tiện đang đỗ đúng nơi quy định hoặc vỉa hè hoàn toàn thông thoáng.</p>
+                        </div>
+                        <div id="alerts-list" class="alerts-list" style="display: none;">
+                            <!-- Từng thẻ cảnh báo vi phạm sẽ được chèn động ở đây -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Báo cáo thống kê tổng quan bên dưới -->
+            <section class="statistics-dashboard">
+                <h2 class="section-title"><i class="fa-solid fa-chart-pie"></i> Bảng Thống Kê Giám Sát</h2>
+                <div class="stats-grid">
+                    <div class="stats-card">
+                        <div class="stats-icon-wrapper bg-soft-primary">
+                            <i class="fa-solid fa-cubes text-primary"></i>
+                        </div>
+                        <div class="stats-info">
+                            <span class="stats-label">Tổng Đối Tượng Phát Hiện</span>
+                            <span id="stat-total-objects" class="stats-number">0</span>
+                        </div>
+                    </div>
+
+                    <div class="stats-card">
+                        <div class="stats-icon-wrapper bg-soft-danger">
+                            <i class="fa-solid fa-truck-monster text-danger animate-pulse"></i>
+                        </div>
+                        <div class="stats-info">
+                            <span class="stats-label">Số Đối Tượng Vi Phạm</span>
+                            <span id="stat-total-violations" class="stats-number text-danger">0</span>
+                        </div>
+                    </div>
+
+                    <div class="stats-card">
+                        <div class="stats-icon-wrapper bg-soft-warning">
+                            <i class="fa-solid fa-percentage text-warning"></i>
+                        </div>
+                        <div class="stats-info">
+                            <span class="stats-label">Tỷ Lệ Lấn Chiếm Vỉa Hè</span>
+                            <span id="stat-encroachment-rate" class="stats-number text-warning">0%</span>
+                        </div>
+                    </div>
+
+                    <div class="stats-card">
+                        <div class="stats-icon-wrapper bg-soft-success">
+                            <i class="fa-solid fa-bicycle text-success"></i>
+                        </div>
+                        <div class="stats-info">
+                            <span class="stats-label">Mật Độ Xe Máy / Ô Tô</span>
+                            <span id="stat-density" class="stats-number text-success">Thấp</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Audio notification for violations -->
+    <audio id="alert-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-84.wav" preload="auto"></audio>
+
+    <script src="js/app.js"></script>
+</body>
+
+</html>
